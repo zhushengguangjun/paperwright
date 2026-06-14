@@ -1,4 +1,4 @@
-import type { Project, StepId, StepState, Track } from '@/types/project';
+import type { Project, StepState, Track } from '@/types/project';
 import { GATES_BY_STEP } from '@/domain/gates';
 import { STEP_ORDER } from '@/domain/steps';
 import { genId } from '@/utils/id';
