@@ -1,8 +1,10 @@
 import { create } from 'zustand';
 import type { Project, StepId, Track, Gate } from '@/types/project';
-import type { ProjectHandle, FileSystemPort } from '@/storage/interface';
-import { writeProject, readProject, initProjectFolders, writeStepData } from '@/storage/project-io';
+import type { ProjectHandle, FileSystemPort, VersionSnapshot } from '@/storage/interface';
+import { writeProject, readProject, initProjectFolders, writeStepData, readStepData } from '@/storage/project-io';
 import { createEmptyProject } from '@/domain/project.factory';
+import { createVersionSnapshot } from '@/domain/version.factory';
+import { STEP_ORDER } from '@/domain/steps';
 import { pickAdapter } from '@/storage';
 import { areGatesSatisfied } from '@/domain/track-progress';
 
@@ -22,6 +24,9 @@ interface AppState {
   updateTrack: (stepId: StepId, trackKind: 'aiTrack' | 'humanTrack', patch: Partial<Track>) => Promise<void>;
   toggleGate: (stepId: StepId, gateId: string) => Promise<void>;
   saveStepData: (stepId: StepId, data: unknown) => Promise<void>;
+  saveVersion: (trigger: 'manual_save' | 'track_complete') => Promise<void>;
+  listVersions: () => Promise<VersionSnapshot[]>;
+  restoreVersion: (versionId: string) => Promise<void>;
   setError: (msg: string | null) => void;
 }
 
@@ -114,6 +119,40 @@ export const useAppStore = create<AppState>((set, get) => ({
     const { currentHandle, adapter } = get();
     if (!currentHandle) return;
     await writeStepData(adapter, currentHandle, stepId, data);
+  },
+
+  saveVersion: async (trigger) => {
+    const { currentProject, currentHandle, adapter } = get();
+    if (!currentProject || !currentHandle) return;
+    const stepData: Record<string, unknown> = {};
+    for (const id of STEP_ORDER) {
+      stepData[id] = await readStepData(adapter, currentHandle, id);
+    }
+    const existing = await adapter.listVersions(currentHandle);
+    const snap = createVersionSnapshot(currentProject, stepData, existing, trigger);
+    await adapter.saveVersion(currentHandle, snap);
+  },
+
+  listVersions: async () => {
+    const { currentHandle, adapter } = get();
+    if (!currentHandle) return [];
+    return adapter.listVersions(currentHandle);
+  },
+
+  restoreVersion: async (versionId) => {
+    const { currentHandle, adapter } = get();
+    if (!currentHandle) return;
+    const list = await adapter.listVersions(currentHandle);
+    const snap = list.find(v => v.versionId === versionId);
+    if (!snap) return;
+    await writeProject(adapter, currentHandle, snap.project as Project);
+    for (const id of STEP_ORDER) {
+      const data = (snap.stepData as Record<string, unknown>)[id];
+      if (data && typeof data === 'object' && Object.keys(data as object).length > 0) {
+        await writeStepData(adapter, currentHandle, id, data);
+      }
+    }
+    set({ currentProject: snap.project as Project });
   },
 
   setError: (msg) => set({ error: msg }),

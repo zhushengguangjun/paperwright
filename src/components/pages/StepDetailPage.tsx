@@ -7,6 +7,7 @@ import StepNav from '@/components/step-detail/StepNav';
 import ImportWizard from '@/components/import/ImportWizard';
 import MyNotes from '@/components/step-detail/MyNotes';
 import StepActionBar from '@/components/step-detail/StepActionBar';
+import VersionHistory from '@/components/common/VersionHistory';
 import { OrganizerPanel } from '@/components/step-detail/OrganizerPanel';
 import type { StepId } from '@/types/project';
 
@@ -23,6 +24,7 @@ export default function StepDetailPage() {
   } = useAppStore();
   const [stepData, setStepData] = useState<unknown>({});
   const [notes, setNotes] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
 
   useEffect(() => {
     if (!currentHandle || !stepId) return;
@@ -123,16 +125,14 @@ export default function StepDetailPage() {
           </div>
         </div>
         <StepActionBar
-          onSaveVersion={() => {
-            /* placeholder — wired in Task 35 step 3 */
+          onSaveVersion={() => useAppStore.getState().saveVersion('manual_save')}
+          onShowHistory={() => setShowHistory(true)}
+          onCompleteTrack={async () => {
+            await updateTrack(stepId, 'humanTrack', { status: 'done', progress: 100 });
+            await useAppStore.getState().saveVersion('track_complete');
           }}
-          onShowHistory={() => {
-            /* placeholder — wired in Task 35 step 3 */
-          }}
-          onCompleteTrack={() =>
-            updateTrack(stepId, 'humanTrack', { status: 'done', progress: 100 })
-          }
         />
+        {showHistory && <VersionHistory onClose={() => setShowHistory(false)} />}
       </div>
     </div>
   );
