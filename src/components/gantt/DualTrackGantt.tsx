@@ -17,7 +17,7 @@ export default function DualTrackGantt({ project, onNavigateStep }: Props) {
   const todayPercent = Math.min(100, (elapsedWeeks / totalWeeks) * 100);
 
   return (
-    <div className="bg-white rounded-lg shadow p-4 relative">
+    <div className="bg-white rounded-lg shadow p-4 relative min-w-[640px]">
       {/* header ruler */}
       <div className="grid gap-2 mb-2" style={{ gridTemplateColumns: '120px 1fr' }}>
         <div />

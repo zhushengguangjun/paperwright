@@ -93,7 +93,7 @@ export default function StepDetailPage() {
     <div className="min-h-screen bg-slate-50 p-4">
       <div className="max-w-7xl mx-auto bg-white rounded-lg shadow overflow-hidden">
         <StepHeader project={currentProject} stepId={stepId} />
-        <div className="grid" style={{ gridTemplateColumns: '140px 1fr 1fr 1fr' }}>
+        <div className="grid grid-cols-1 md:grid-cols-[140px_1fr_1fr_1fr]">
           <StepNav
             project={currentProject}
             currentStepId={stepId}
@@ -102,10 +102,10 @@ export default function StepDetailPage() {
               navigate(`/project/step/${id}`);
             }}
           />
-          <div className="p-3 border-r">
+          <div className="p-3 md:border-r border-r-0 md:border-b-0 border-b">
             <ImportWizard onIngest={handleIngest} />
           </div>
-          <div className="p-3 border-r bg-amber-50/30">
+          <div className="p-3 md:border-r border-r-0 md:border-b-0 border-b bg-amber-50/30">
             <OrganizerPanel
               stepId={stepId}
               data={stepData}
