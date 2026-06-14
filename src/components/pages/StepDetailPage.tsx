@@ -4,12 +4,10 @@ import { useAppStore } from '@/store/app-store';
 import { readStepData, STEP_DIRS } from '@/storage/project-io';
 import StepHeader from '@/components/step-detail/StepHeader';
 import StepNav from '@/components/step-detail/StepNav';
-import AiInbox from '@/components/step-detail/AiInbox';
-import type { AiInboxSource } from '@/components/step-detail/AiInbox';
+import ImportWizard from '@/components/import/ImportWizard';
 import MyNotes from '@/components/step-detail/MyNotes';
 import StepActionBar from '@/components/step-detail/StepActionBar';
 import { OrganizerPanel } from '@/components/step-detail/OrganizerPanel';
-import { routeImport } from '@/parser/file-router';
 import type { StepId } from '@/types/project';
 
 export default function StepDetailPage() {
@@ -49,8 +47,7 @@ export default function StepDetailPage() {
     );
   }
 
-  const handleContent = async (source: AiInboxSource) => {
-    const result = await routeImport(source);
+  const handleIngest = (result: any) => {
     setStepData((prev: unknown) => {
       const prevObj = (prev ?? {}) as any;
       const next: any = { ...prevObj };
@@ -58,7 +55,7 @@ export default function StepDetailPage() {
         const existing: any[] = prevObj.items ?? [];
         next.items = [
           ...existing,
-          ...result.parsed.refs.map((r, i) => ({
+          ...result.parsed.refs.map((r: any, i: number) => ({
             id: `ref_${Date.now()}_${i}`,
             index: existing.length + i + 1,
             raw: r.raw,
@@ -104,7 +101,7 @@ export default function StepDetailPage() {
             }}
           />
           <div className="p-3 border-r">
-            <AiInbox onContent={handleContent} />
+            <ImportWizard onIngest={handleIngest} />
           </div>
           <div className="p-3 border-r bg-amber-50/30">
             <OrganizerPanel
