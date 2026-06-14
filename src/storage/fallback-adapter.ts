@@ -64,7 +64,10 @@ export class FallbackAdapter implements FileSystemPort {
     return [...names].map(name => ({ name, kind: name.includes('.') ? 'file' as const : 'directory' as const }));
   }
 
-  async ensureDir(): Promise<void> { /* no-op */ }
+  async ensureDir(h: ProjectHandle, relPath: string): Promise<void> {
+    if (!relPath) return;
+    await this.writeFile(h, `${relPath}/.gitkeep`, '');
+  }
   async exists(h: ProjectHandle, relPath: string): Promise<boolean> {
     return (await withDb<number>('readonly', s => s.count(this.key(h, relPath)))) > 0;
   }
