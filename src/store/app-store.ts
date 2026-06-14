@@ -8,6 +8,77 @@ import { STEP_ORDER } from '@/domain/steps';
 import { pickAdapter } from '@/storage';
 import { areGatesSatisfied } from '@/domain/track-progress';
 
+const HANDLE_DB = 'paperwright-meta';
+const HANDLE_STORE = 'session';
+const LS_LAST_DIR = 'pw_lastDirName';
+
+function openMetaDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(HANDLE_DB, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(HANDLE_STORE)) {
+        req.result.createObjectStore(HANDLE_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function isStructuredCloneableHandle(raw: unknown): boolean {
+  return !!raw && typeof (raw as any).queryPermission === 'function';
+}
+
+export async function persistHandle(handle: ProjectHandle): Promise<void> {
+  if (!handle) return;
+  const raw = handle.raw;
+  if (!isStructuredCloneableHandle(raw)) return;
+  try {
+    const db = await openMetaDb();
+    await new Promise<void>((res, rej) => {
+      const tx = db.transaction(HANDLE_STORE, 'readwrite');
+      const r = tx.objectStore(HANDLE_STORE).put(raw, 'lastDirHandle');
+      r.onsuccess = () => res();
+      r.onerror = () => rej(r.error);
+    });
+    db.close();
+    localStorage.setItem(LS_LAST_DIR, handle.dirName);
+  } catch {
+    /* ignore persistence errors */
+  }
+}
+
+export async function loadLastHandle(): Promise<ProjectHandle | null> {
+  if (typeof window === 'undefined') return null;
+  let dirName: string | null = null;
+  try {
+    dirName = localStorage.getItem(LS_LAST_DIR);
+  } catch {
+    return null;
+  }
+  if (!dirName) return null;
+  try {
+    const db = await openMetaDb();
+    const raw = await new Promise<unknown>((res, rej) => {
+      const r = db.transaction(HANDLE_STORE).objectStore(HANDLE_STORE).get('lastDirHandle');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    db.close();
+    if (!raw) return null;
+    if (isStructuredCloneableHandle(raw)) {
+      const perm = await (raw as any).queryPermission({ mode: 'readwrite' });
+      if (perm !== 'granted') {
+        const req2 = await (raw as any).requestPermission({ mode: 'readwrite' });
+        if (req2 !== 'granted') return null;
+      }
+    }
+    return { dirName, raw };
+  } catch {
+    return null;
+  }
+}
+
 interface AppState {
   adapter: FileSystemPort;
   projects: { id: string; title: string; dirName: string; updatedAt: string }[];
@@ -52,6 +123,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         currentStep: 'topic',
         loading: false,
       });
+      void persistHandle(handle);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
       set({ loading: false, error: msg });
@@ -68,6 +140,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         currentStep: project.activeStep ?? 'topic',
         loading: false,
       });
+      void persistHandle(handle);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
       set({ loading: false, error: msg });
@@ -157,3 +230,25 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setError: (msg) => set({ error: msg }),
 }));
+
+let bootstrapped = false;
+export async function bootstrap(): Promise<void> {
+  if (bootstrapped) return;
+  bootstrapped = true;
+  try {
+    const handle = await loadLastHandle();
+    if (!handle) return;
+    const project = await readProject(pickAdapter(), handle);
+    useAppStore.setState({
+      currentHandle: handle,
+      currentProject: project,
+      currentStep: project.activeStep ?? 'topic',
+    });
+  } catch {
+    /* ignore bootstrap errors — user can still open a project manually */
+  }
+}
+
+if (typeof window !== 'undefined') {
+  void bootstrap();
+}
