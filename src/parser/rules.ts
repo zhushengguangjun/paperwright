@@ -33,7 +33,7 @@ export const RULES: RecognizeRule[] = [
   {
     type: 'outline',
     patterns: [
-      /^(?:\d+\.)+\s+\S+/m,
+      /^(?:\d+\.)+\d*\s+\S+/m,
       /^第[一二三四五六七八九十]+[章节]/m,
     ],
     suggestedStep: 'skeleton',
