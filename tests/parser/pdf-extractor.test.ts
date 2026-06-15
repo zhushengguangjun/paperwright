@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { extractPdfText } from '@/parser/pdf-extractor';
 
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: '/mocked-worker.mjs' }));
+
 vi.mock('pdfjs-dist', () => {
   const fakePage = {
     getTextContent: vi.fn().mockResolvedValue({
@@ -11,7 +13,9 @@ vi.mock('pdfjs-dist', () => {
     }),
   };
   return {
+    GlobalWorkerOptions: { workerSrc: '' },
     default: {
+      GlobalWorkerOptions: { workerSrc: '' },
       getDocument: vi.fn().mockReturnValue({
         promise: Promise.resolve({ numPages: 1, getPage: () => Promise.resolve(fakePage) }),
       }),
